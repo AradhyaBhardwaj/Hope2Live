@@ -59,10 +59,10 @@ const java = spawn(
 const npm = process.platform === 'win32'
   ? spawn(
       process.env.ComSpec || 'cmd.exe',
-      ['/d', '/s', '/c', 'npm run dev'],
+      ['/d', '/s', '/c', 'npm run dev:frontend'],
       { cwd: root, stdio: 'inherit', env, windowsHide: true }
     )
-  : spawn('npm', ['run', 'dev'], { cwd: root, stdio: 'inherit', env });
+  : spawn('npm', ['run', 'dev:frontend'], { cwd: root, stdio: 'inherit', env });
 
 let stopping = false;
 

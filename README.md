@@ -40,12 +40,12 @@ Hope2Live is a React-based blood-donation coordination interface that connects p
 6. Start the complete application (Java API + Vite) from the project root terminal:
 
    ```bash
-   npm run dev:full
+   npm run dev
    ```
 
    This command compiles the Java 17 source into `backend-java/target/classes`, starts the Java API on `127.0.0.1:8081`, and starts Vite. Vite proxies `/api` calls to Java. Stop both processes with `Ctrl+C`.
 
-   To run only the original React frontend without Java, use `npm run dev`.
+   `npm run dev:full` is an alias for the same complete setup. To run only the React frontend without Java, use `npm run dev:frontend`.
 
 7. The donor matching screen first calls the Java API. Java validates the active Supabase access token through Supabase Auth and forwards the existing `get_matching_blood_requests` and `get_donor_accepted_blood_requests` RPC calls using that same user JWT. This preserves PostgreSQL Row Level Security; no service-role key or database password is used. If Java is unavailable, the frontend falls back to the original direct Supabase RPC flow.
 

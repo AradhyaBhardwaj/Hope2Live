@@ -2297,6 +2297,7 @@ function DashboardPage({
   user,
   navigate,
   onLogout,
+  requestConfirmation,
   view = "dashboard",
 }) {
   const isProfileView = view === "profile";
@@ -3515,9 +3516,11 @@ function DashboardPage({
       return;
     }
 
-    const confirmed = window.confirm(
-      "Accept this donor for your blood request?"
-    );
+    const confirmed = await requestConfirmation({
+      title: "Accept this donor?",
+      message: "This donor will be able to continue with your blood request.",
+      confirmLabel: "Accept donor",
+    });
     if (!confirmed) return;
 
     setDonationLoading(true);
@@ -3555,9 +3558,12 @@ function DashboardPage({
   const handleRejectDonor = async (responseId) => {
     if (!user?.id || !responseId || donationLoading) return;
 
-    const confirmed = window.confirm(
-      "Are you sure you want to reject this accepted donor? This will close the donor conversation and remove its chat history."
-    );
+    const confirmed = await requestConfirmation({
+      title: "Reject this donor?",
+      message: "This will close the donor conversation and remove its chat history.",
+      confirmLabel: "Reject donor",
+      destructive: true,
+    });
     if (!confirmed) return;
 
     setDonationLoading(true);
@@ -3592,9 +3598,11 @@ function DashboardPage({
   const handleCompleteDonation = async (responseId) => {
     if (!user?.id || !responseId || accountType !== "donor" || donationLoading) return;
 
-    const confirmed = window.confirm(
-      "Mark this donation as completed? This updates your donation history and starts the six-month cooldown."
-    );
+    const confirmed = await requestConfirmation({
+      title: "Complete this donation?",
+      message: "This updates your donation history and starts the six-month cooldown.",
+      confirmLabel: "Mark complete",
+    });
     if (!confirmed) return;
 
     setDonationLoading(true);
@@ -3676,9 +3684,11 @@ function DashboardPage({
       return;
     }
 
-    const confirmed = window.confirm(
-      "Send your offer to donate? The requester will see that you are interested."
-    );
+    const confirmed = await requestConfirmation({
+      title: "Send your donation offer?",
+      message: "The requester will see that you are interested in helping.",
+      confirmLabel: "Send offer",
+    });
     if (!confirmed) return;
 
     setDonationLoading(true);
@@ -3738,9 +3748,11 @@ function DashboardPage({
       return;
     }
 
-    const confirmed = window.confirm(
-      "Mark this request as unavailable? It will be hidden from your matching requests."
-    );
+    const confirmed = await requestConfirmation({
+      title: "Hide this request?",
+      message: "It will be marked unavailable and removed from your matching requests.",
+      confirmLabel: "Mark unavailable",
+    });
     if (!confirmed) return;
 
     setDonationLoading(true);
@@ -3788,9 +3800,11 @@ function DashboardPage({
       return;
     }
 
-    const confirmed = window.confirm(
-      "Mark this donation as unavailable? Your response will be updated and this chat will close."
-    );
+    const confirmed = await requestConfirmation({
+      title: "Mark donation unavailable?",
+      message: "Your response will be updated and this private chat will close.",
+      confirmLabel: "Mark unavailable",
+    });
     if (!confirmed) return;
 
     setDonationLoading(true);
@@ -3918,9 +3932,11 @@ function DashboardPage({
       }
     }
 
-    const confirmed = window.confirm(
-      "Create this blood request? Donors will be able to see it and respond."
-    );
+    const confirmed = await requestConfirmation({
+      title: "Create this blood request?",
+      message: "Nearby eligible donors will be able to see your request and respond.",
+      confirmLabel: "Create request",
+    });
     if (!confirmed) return;
 
     setRequestLoading(true);
@@ -4015,9 +4031,12 @@ function DashboardPage({
 
   const handleCloseBloodRequest = async (requestId) => {
     if (!user?.id || !requestId || donationLoading) return;
-    const confirmed = window.confirm(
-      "Are you sure you want to close this blood request? It will move to Past Requests and donors will no longer be able to respond."
-    );
+    const confirmed = await requestConfirmation({
+      title: "Close this blood request?",
+      message: "It will move to Past Requests, and donors will no longer be able to respond.",
+      confirmLabel: "Close request",
+      destructive: true,
+    });
     if (!confirmed) return;
 
     setDonationLoading(true);
@@ -6166,6 +6185,72 @@ function App() {
   const [authLoading, setAuthLoading] =
     useState(true);
 
+  const [confirmation, setConfirmation] = useState(null);
+  const confirmationResolverRef = useRef(null);
+  const confirmationDialogRef = useRef(null);
+  const confirmationCancelRef = useRef(null);
+  const confirmationReturnFocusRef = useRef(null);
+
+  const requestConfirmation = useCallback((options) => new Promise((resolve) => {
+    if (confirmationResolverRef.current) {
+      confirmationResolverRef.current(false);
+    }
+
+    confirmationReturnFocusRef.current = document.activeElement;
+    confirmationResolverRef.current = resolve;
+    setConfirmation(options);
+  }), []);
+
+  const finishConfirmation = useCallback((confirmed) => {
+    const resolve = confirmationResolverRef.current;
+    confirmationResolverRef.current = null;
+    setConfirmation(null);
+    resolve?.(confirmed);
+  }, []);
+
+  useEffect(() => {
+    if (!confirmation) {
+      if (confirmationReturnFocusRef.current?.isConnected) {
+        confirmationReturnFocusRef.current.focus();
+      }
+      return undefined;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    confirmationCancelRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        finishConfirmation(false);
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+      const buttons = confirmationDialogRef.current?.querySelectorAll(
+        "button:not(:disabled)"
+      );
+      if (!buttons?.length) return;
+
+      const firstButton = buttons[0];
+      const lastButton = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === firstButton) {
+        event.preventDefault();
+        lastButton.focus();
+      } else if (!event.shiftKey && document.activeElement === lastButton) {
+        event.preventDefault();
+        firstButton.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [confirmation, finishConfirmation]);
+
   useEffect(() => {
     let mounted = true;
 
@@ -6286,6 +6371,7 @@ function App() {
         <DashboardPage
           user={user}
           navigate={navigate}
+          requestConfirmation={requestConfirmation}
           view="support"
           onLogout={() => setUser(null)}
         />
@@ -6338,6 +6424,7 @@ function App() {
           <DashboardPage
             user={user}
             navigate={navigate}
+            requestConfirmation={requestConfirmation}
             onLogout={() =>
               setUser(null)
             }
@@ -6360,6 +6447,7 @@ function App() {
           <DashboardPage
             user={user}
             navigate={navigate}
+            requestConfirmation={requestConfirmation}
             view="profile"
             onLogout={() => setUser(null)}
           />
@@ -6396,6 +6484,59 @@ function App() {
       )}
 
       {content}
+
+      {confirmation && (
+        <div
+          className="confirmation-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              finishConfirmation(false);
+            }
+          }}
+        >
+          <section
+            ref={confirmationDialogRef}
+            className="confirmation-dialog"
+            role={confirmation.destructive ? "alertdialog" : "dialog"}
+            aria-modal="true"
+            aria-labelledby="confirmation-title"
+            aria-describedby="confirmation-message"
+            tabIndex={-1}
+          >
+            <div
+              className={`confirmation-icon ${
+                confirmation.destructive ? "is-destructive" : ""
+              }`}
+              aria-hidden="true"
+            >
+              {confirmation.destructive ? "!" : "♥"}
+            </div>
+            <h2 id="confirmation-title">
+              {confirmation.title || "Confirm this action"}
+            </h2>
+            <p id="confirmation-message">{confirmation.message}</p>
+            <div className="confirmation-actions">
+              <button
+                ref={confirmationCancelRef}
+                type="button"
+                className="confirmation-cancel"
+                onClick={() => finishConfirmation(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`confirmation-accept ${
+                  confirmation.destructive ? "is-destructive" : ""
+                }`}
+                onClick={() => finishConfirmation(true)}
+              >
+                {confirmation.confirmLabel || "Continue"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {!authPage && (
         <Footer
